@@ -5,6 +5,17 @@
 Author: [Benjamin Stanley Frohman](https://orcid.org/0009-0006-7068-3718) (ORCID 0009-0006-7068-3718). Licensed under [Apache-2.0](LICENSE); see [NOTICE](NOTICE) and [CITATION.cff](CITATION.cff).
 
 
+## Current official CI kernel certificate
+
+[certificates/kernel-certificate-run47138044513-5f68d14d/](certificates/kernel-certificate-run47138044513-5f68d14d/) holds the unmodified CI artifact from [run 47138044513](https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/runs/47138044513) on commit `5f68d14d` (main), whose Lean sources match this branch. Quoted from its files:
+- `lean-toolchain: leanprover/lean4:v4.30.0-rc1`
+- `Build completed successfully (8274 jobs).`
+- `RESULT: 0 hits`
+- `AUDIT PASS: 125 theorems in 9 modules depend only on propext, Classical.choice, Quot.sound (or on no axioms)`
+- `RESULT: 10 of 10 modules replayed through the kernel, 0 failures`
+
+The earlier certificate files in `certificates/` (run 43937860208) are kept unchanged as history.
+
 ## Kernel certificate
 
 [certificates/CERTIFICATE.md](certificates/CERTIFICATE.md): commit `8c69231`, `leanprover/lean4:v4.30.0-rc1`. `lake build` passes; the sorry/axiom scan finds 0 hits; **125 theorems depend only on `propext`, `Classical.choice`, `Quot.sound`**; 10 of 10 modules replayed through the kernel, 0 failures ([CI run](https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/runs/43937860208)).
