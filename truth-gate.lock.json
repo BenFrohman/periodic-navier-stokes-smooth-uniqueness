@@ -1,0 +1,19 @@
+{
+  "semantics_file": "Semantics.lean",
+  "semantics_module": "Semantics",
+  "paper_path": "paper/periodic-navier-stokes-smooth-uniqueness-paper.tex",
+  "paper_sha256": "48ecd6ee3f3d157c0d3d577c902060c487ad71c97ab3508d61c4bddf04ef87a3",
+  "paper_section": "Section 'Main Uniqueness Theorems and Bridge to frohmanian-tether-sdiff': Theorem (Uniqueness of Velocity on [0, T)) and Theorem (Uniqueness of Pressure Gradient and Pressure up to a Spatial Constant)",
+  "main_theorems": [
+    "NSTorus.IsPeriodicSmoothSolutionOn.eq_of_same_data",
+    "NSTorus.IsPeriodicSmoothSolutionOn.pressureGradient_eq_of_same_data",
+    "NSTorus.IsPeriodicSmoothSolutionOn.pressure_sub_const_of_same_data"
+  ],
+  "lock_region_sha256": "87b27b82621bc420a013b4227585d5ba6fa43dcef41f93f7d7127d7caa012ab0",
+  "toolchain": "leanprover/lean4:v4.30.0-rc1",
+  "scope": "Uniqueness of classical Z^3-periodic solutions of the unforced 3D incompressible Navier-Stokes equations on [0, T). No existence or regularity claim; no claim on the Clay Millennium Navier-Stokes problem.",
+  "approver": {
+    "status": "PENDING_AUTHOR_REVIEW",
+    "note": "paper_claim was transcribed by Sven from the paper's theorem statements on 2027-01-01; the author's sign-off on the transcription is still to be recorded."
+  }
+}
