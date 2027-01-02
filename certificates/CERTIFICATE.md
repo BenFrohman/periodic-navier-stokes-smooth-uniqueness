@@ -31,5 +31,5 @@ The axiom result says the listed theorems are proved from Lean's standard axioms
 ## Rebuild
 
 ```
-git clone https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness.git && cd periodic-navier-stokes-smooth-uniqueness && git checkout 8c692317bbf0ae15ab38f1228b44b52d5facf056 && lake exe cache get && lake build && python3 certificates/tools/sorry_scan.py && python3 certificates/tools/gen_audit.py /tmp/KernelCertificateAudit.lean /tmp/modules.txt && lake env lean /tmp/KernelCertificateAudit.lean > /tmp/axioms.raw.txt && python3 certificates/tools/check_audit.py /tmp/axioms.raw.txt | tail -n 1
+git clone https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness.git && cd periodic-navier-stokes-smooth-uniqueness && git checkout 8c692317bbf0ae15ab38f1228b44b52d5facf056 && lake exe cache get && lake build && mkdir -p certificates/rebuild && python3 certificates/tools/sorry_scan.py && python3 certificates/tools/gen_audit.py certificates/rebuild/KernelCertificateAudit.lean certificates/rebuild/modules.txt && lake env lean certificates/rebuild/KernelCertificateAudit.lean > certificates/rebuild/axioms.raw.txt && python3 certificates/tools/check_audit.py certificates/rebuild/axioms.raw.txt | tail -n 1
 ```
