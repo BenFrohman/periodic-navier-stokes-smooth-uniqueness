@@ -1,6 +1,6 @@
 # periodic-navier-stokes-smooth-uniqueness
 
-[![Kernel certificate](https://github.com/BenFrohman/./actions/workflows/kernel-certificate.yml/badge.svg?branch=main)](https://github.com/BenFrohman/./actions/workflows/kernel-certificate.yml) [![Layout and headers](https://github.com/BenFrohman/./actions/workflows/layout.yml/badge.svg?branch=main)](https://github.com/BenFrohman/./actions/workflows/layout.yml) [![Lean header](https://github.com/BenFrohman/./actions/workflows/lean-header.yml/badge.svg?branch=main)](https://github.com/BenFrohman/./actions/workflows/lean-header.yml) [![Lean verify](https://github.com/BenFrohman/./actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/BenFrohman/./actions/workflows/verify.yml) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE) [![ORCID](https://img.shields.io/badge/ORCID-0009--0006--7068--3718-brightgreen.svg)](https://orcid.org/0009-0006-7068-3718)
+[![Kernel certificate](https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/workflows/kernel-certificate.yml/badge.svg?branch=main)](https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/workflows/kernel-certificate.yml) [![Layout and headers](https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/workflows/layout.yml/badge.svg?branch=main)](https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/workflows/layout.yml) [![Lean header](https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/workflows/lean-header.yml/badge.svg?branch=main)](https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/workflows/lean-header.yml) [![Lean verify](https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/workflows/verify.yml) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE) [![Zenodo DOI](https://img.shields.io/badge/Zenodo%20DOI-pending%20Depositor-lightgrey)](paper/periodic-navier-stokes-smooth-uniqueness-paper.pdf) [![ORCID](https://img.shields.io/badge/ORCID-0009--0006--7068--3718-brightgreen.svg)](https://orcid.org/0009-0006-7068-3718)
 
 Author: [Benjamin Stanley Frohman](https://orcid.org/0009-0006-7068-3718) (ORCID 0009-0006-7068-3718). Licensed under [Apache-2.0](LICENSE); see [NOTICE](NOTICE) and [CITATION.cff](CITATION.cff).
 
@@ -104,3 +104,11 @@ one-sided `derivWithin … (Ici 0)`), depends on Mathlib alone, and adds the Leb
 statements and pressure uniqueness.
 
 © 2026 Benjamin Stanley Frohman. Apache 2.0.
+
+## Paper and Certificate
+
+- **Full Paper (LaTeX + Lean 4):** [`paper/periodic-navier-stokes-smooth-uniqueness-paper.pdf`](paper/periodic-navier-stokes-smooth-uniqueness-paper.pdf)
+- **Pure Lean 4 Source & CI Certificate:** [`paper/periodic-navier-stokes-smooth-uniqueness-lean-certificate.pdf`](paper/periodic-navier-stokes-smooth-uniqueness-lean-certificate.pdf)
+- **Signed Manifest:** [`paper/SHA256SUMS`](paper/SHA256SUMS) and [`paper/SHA256SUMS.sig`](paper/SHA256SUMS.sig) (see [`paper/VERIFY_SIGNATURE.md`](paper/VERIFY_SIGNATURE.md))
+- **Zenodo Paper DOI:** *Pending Zenodo Depositor publication (badge above will be updated once minted).*
+- **License:** Paper licensed under CC BY 4.0 (© 2027 Benjamin Stanley Frohman); code licensed under Apache-2.0. Grok AI helped with scaffolding, not as a co-author.
