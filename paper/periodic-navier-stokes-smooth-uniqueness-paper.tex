@@ -1,0 +1,550 @@
+
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{fontspec}
+\setmonofont[Scale=0.84]{DejaVu Sans Mono}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\emergencystretch=4em
+\sloppy
+
+\hypersetup{
+  pdftitle={Uniqueness of Classical Z3-Periodic Solutions to the Three-Dimensional Incompressible Navier-Stokes Equations: A Kernel-Certified Lean 4 Formalization},
+  pdfauthor={Benjamin Stanley Frohman},
+  pdfsubject={Kernel-certified Lean 4 formalization of classical periodic Navier-Stokes uniqueness (BenFrohman/periodic-navier-stokes-smooth-uniqueness, commit 2b8a065347b7)},
+  pdfkeywords={Navier-Stokes equations, uniqueness of smooth solutions, periodic torus, Gronwall inequality, Lean 4, Mathlib, formal verification}
+}
+
+\definecolor{codebg}{RGB}{248,249,250}
+\definecolor{codeframe}{RGB}{210,215,220}
+\definecolor{kwcolor}{RGB}{0,70,150}
+\definecolor{cmtcolor}{RGB}{90,110,95}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={theorem,lemma,def,structure,where,by,have,intro,exact,fun,forall,exists,open,namespace,end,noncomputable,abbrev,Prop,Type,let,in,if,then,else,match,with,import,section,variable,attribute},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[n]{/-}{-/},
+  morestring=[b]"
+}
+
+\lstdefinestyle{lean}{
+  language=Lean4,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\bfseries\color{kwcolor},
+  commentstyle=\itshape\color{cmtcolor},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  aboveskip=8pt,
+  belowskip=8pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\T}{\mathbb{T}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\divop}{\operatorname{div}}
+\newcommand{\grad}{\nabla}
+\newcommand{\lap}{\Delta}
+\newcommand{\cellint}{\int_{[0,1]^3}}
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\newcommand{\ip}[2]{\left\langle #1, #2 \right\rangle}
+
+\title{Uniqueness of Classical $\Z^3$-Periodic Solutions to the Three-Dimensional\\
+Incompressible Navier--Stokes Equations:\\
+A Kernel-Certified Lean~4 Formalization}
+\author{Benjamin Stanley Frohman\\
+Independent Researcher, Texas, United States\\
+ORCID: \href{https://orcid.org/0009-0006-7068-3718}{0009-0006-7068-3718}}
+\date{January 1, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a kernel-certified Lean~4 and Mathlib formalization of the classical uniqueness theorem for smooth ($C^\infty$), $\Z^3$-periodic solutions of the three-dimensional incompressible Navier--Stokes equations on $[0,T) \times \R^3$ with viscosity $\nu \ge 0$ and external forcing $f$. Given two smooth $\Z^3$-periodic solutions $(u_1, p_1)$ and $(u_2, p_2)$ sharing the same viscosity $\nu \ge 0$, body force $f$, and initial velocity $u_1(0,\cdot) = u_2(0,\cdot)$, we prove that $u_1(t,x) = u_2(t,x)$ for every $t \in [0,T)$ and $x \in \R^3$, that their pressure gradients agree identically ($\grad p_1 = \grad p_2$), and that their pressures differ at each time $t$ by at most a spatially constant function $c(t)$. The proof proceeds by constructing an iterated unit-cell integral on $[0,1]^3$ and proving its equality with the three-dimensional Lebesgue set integral, establishing periodic integration by parts, showing cancellation of the convective and pressure-gradient terms against the difference velocity $w = u_1 - u_2$, establishing non-positivity of the viscous dissipation term $\nu \cellint \ip{w}{\lap w}\,dx \le 0$, deriving the differential energy inequality $E'(t) \le 2M E(t)$ from a uniform Lipschitz bound $M$ on $Du_2$ over compact slabs $[0,T_0] \times [0,1]^3$, and closing via a differential Gr\"onwall argument. An explicit bridge module (\texttt{bridge/SdiffBridge.lean}) transports the result definitionally to the companion repository \texttt{frohmanian-tether-sdiff}. At commit \texttt{2b8a065347b7} under \texttt{leanprover/lean4:v4.30.0-rc1}, the repository \texttt{BenFrohman/periodic-navier-stokes-smooth-uniqueness} compiles 125 theorems across 9 modules (168 \texttt{NSTorus} declarations) with zero \texttt{sorry}, zero \texttt{admit}, zero custom axioms beyond \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}, and 10 of 10 modules replayed through \texttt{lean4checker} on GitHub-hosted runners.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and Motivation}
+\label{sec:intro}
+
+The uniqueness of smooth solutions to the three-dimensional incompressible Navier--Stokes equations on the periodic torus $\T^3 = \R^3/\Z^3$ is a foundational result of mathematical fluid dynamics, dating to Leray~\cite{leray1934}, Serrin~\cite{serrin1963}, Ladyzhenskaya~\cite{ladyzhenskaya1969}, and standard monographs such as Temam~\cite{temam1977}, Foias--Manley--Rosa--Temam~\cite{foias2001}, and Robinson--Rodrigo--Sadowski~\cite{robinson2016}. While global existence and regularity of smooth solutions from arbitrary smooth divergence-free initial data remains open, the uniqueness of any two classical solutions sharing the same initial datum, viscosity $\nu \ge 0$, and forcing $f$ follows from a clean energy method on the difference field $w = u_1 - u_2$.
+
+Formalizing this argument completely inside an interactive theorem prover with an independent kernel checker serves two concrete purposes. First, it eliminates every hidden regularity, measurability, Fubini-interchange, or boundary-term assumption that is routinely passed over in informal PDE calculations: every periodic integration by parts, every interchange of time differentiation with integration over $[0,1]^3$, and every compactness bound on the spatial Fr\'echet derivative $Du_2$ is proved from Mathlib's foundational calculus and measure theory. Second, it supplies a machine-checked base theorem for larger conditional regularity and geometric-hydrodynamics formalizations. In particular, in the companion Frohmanian Symplectic Tether program~\cite{frohman2026tether_orbit,frohman2026tether_coadjoint,frohman2026tether_scaling}, the tether reformulation respects Navier--Stokes's existing scaling symmetry, while the $-\kappa M^2$ ($\kappa=1$) closure remains the open Form~B hypothesis, hidden conformal symmetry is treated as outlook only, and the $-5/3$ spectral slope is heuristic. Anchoring the classical uniqueness step in a zero-\texttt{sorry}, kernel-replayed repository ensures that downstream conditional proofs depend only on explicitly named hypotheses and never on unverified PDE folklore.
+
+\paragraph{Summary of verified results.}
+In \texttt{BenFrohman/periodic-navier-stokes-smooth-uniqueness} (commit \texttt{2b8a065347b7}), we formalize and kernel-verify:
+\begin{enumerate}
+  \item Equivalence of the iterated Riemann/Bochner cell integral on $[0,1]^3$ and the three-dimensional Lebesgue \texttt{setIntegral} over the unit cube (\texttt{cellIntegral\_eq\_setIntegral\_unitCube}).
+  \item Periodic integration by parts and vector-calculus identities on $\Z^3$-periodic $C^\infty$ fields: vanishing total derivative (\texttt{cellIntegral\_fderiv\_eq\_zero}), convective skew-symmetry (\texttt{cellIntegral\_inner\_convective\_eq\_zero}), pressure-gradient orthogonality against divergence-free fields (\texttt{cellIntegral\_inner\_pressureGradient\_eq\_zero}), and viscous dissipation identity and non-positivity (\texttt{cellIntegral\_inner\_laplacian}, \texttt{cellIntegral\_inner\_laplacian\_nonpos}).
+  \item Compact-slab Fr\'echet derivative bounds (\texttt{exists\_bound\_fderiv}), differentiability of the difference energy functional (\texttt{hasDerivWithinAt\_cellEnergy}), the differential energy inequality $E'(t) \le 2M E(t)$ (\texttt{cellEnergy\_deriv\_le}), and the differential Gr\"onwall lemma (\texttt{le\_zero\_of\_deriv\_le\_mul}).
+  \item Uniqueness of velocity (\texttt{IsPeriodicSmoothSolutionOn.eq\_of\_same\_data}), uniqueness of the pressure gradient (\texttt{pressureGradient\_eq\_of\_same\_data}), uniqueness of pressure up to a spatially constant function (\texttt{pressure\_sub\_const\_of\_same\_data}), and an exact definitional bridge (\texttt{sdiff\_periodic\_smooth\_solution\_unique}) to \texttt{frohmanian-tether-sdiff}.
+\end{enumerate}
+
+\section{Preliminaries, Function Spaces, and Notation}
+\label{sec:prelim}
+
+Throughout this paper, $\R^3$ is represented in Lean~4 by \texttt{Vec3 := EuclideanSpace Real (Fin 3)}, equipped with its standard Euclidean inner product $\ip{a}{b}$ and norm $\norm{a} = \sqrt{\ip{a}{a}}$. Let $\{e_0, e_1, e_2\}$ denote the standard orthonormal basis \texttt{stdBasis i} of $\R^3$ (\texttt{EuclideanSpace.single i 1}). For any integer triple $k \in \Z^3$ (\texttt{Fin 3 -> Int}), we write \texttt{latticeVec k} for the lattice displacement
+\[
+  \Lambda(k) = \sum_{i=0}^{2} k_i e_i \in \R^3.
+\]
+The unit cube is $Q = [0,1]^3 = \{x \in \R^3 : \forall i \in \{0,1,2\},\, 0 \le x_i \le 1\}$.
+
+For a scalar function $p : \R^3 \to \R$ and a vector field $u : \R^3 \to \R^3$, the spatial differential operators are defined using Mathlib's Fr\'echet derivative \texttt{fderiv} along the standard basis directions:
+\begin{align*}
+  \partial_i u(x) &:= (Du(x))(e_i), &
+  \divop u(x) &:= \sum_{i=0}^{2} \ip{\partial_i u(x)}{e_i}, \\
+  (\grad p(x))_i &:= (Dp(x))(e_i), &
+  \lap u(x) &:= \sum_{i=0}^{2} \partial_i (\partial_i u)(x), \\
+  (u \cdot \grad) v(x) &:= (Dv(x))(u(x)).
+\end{align*}
+Here $(Dv(x))(u(x)) = \sum_{i=0}^2 u_i(x)\,\partial_i v(x)$ is the directional derivative of $v$ along $u(x)$, matching the standard convective acceleration term in the incompressible Navier--Stokes momentum equation.
+
+In Lean~4 (\texttt{NSTorusUniqueness/Defs.lean}), these operators are defined directly without coordinate-chart overhead:
+\begin{lstlisting}[style=lean]
+abbrev Vec3 := EuclideanSpace R (Fin 3)
+def stdBasis (i : Fin 3) : Vec3 := EuclideanSpace.single i (1 : R)
+def latticeVec (k : Fin 3 -> Z) : Vec3 := WithLp.toLp 2 (fun i => (k i : R))
+def partialSpatial (u : Vec3 -> E) (i : Fin 3) (x : Vec3) : E :=
+  fderiv R u x (stdBasis i)
+def convective (u v : Vec3 -> Vec3) (x : Vec3) : Vec3 :=
+  fderiv R v x (u x)
+def laplacian (u : Vec3 -> Vec3) (x : Vec3) : Vec3 :=
+  Finset.univ.sum fun i : Fin 3 => partialSpatial (partialSpatial u i) i x
+def div (u : Vec3 -> Vec3) (x : Vec3) : R :=
+  Finset.univ.sum fun i : Fin 3 => inner R (partialSpatial u i x) (stdBasis i)
+def pressureGradient (p : Vec3 -> R) (x : Vec3) : Vec3 :=
+  WithLp.toLp 2 (fun i => fderiv R p x (stdBasis i))
+\end{lstlisting}
+
+\section{Main Definitions}
+\label{sec:defs}
+
+\begin{definition}[$\Z^3$-Periodicity]
+A function $g : \R^3 \to E$ (where $E$ is a normed space) is \emph{$\Z^3$-periodic} (\texttt{IsZ3Periodic g}) if for every $x \in \R^3$ and every $k \in \Z^3$,
+\[
+  g(x + \Lambda(k)) = g(x).
+\]
+\end{definition}
+
+\begin{definition}[Iterated Cell Integral and Energy Functional]
+For a scalar function $g : \R^3 \to \R$, the \emph{iterated cell integral} (\texttt{cellIntegral g}) is defined by
+\[
+  I_{\mathrm{cell}}(g) := \int_0^1 \!\left(\int_0^1 \!\left(\int_0^1 g(x_0 e_0 + x_1 e_1 + x_2 e_2)\,dx_2\right)\!dx_1\right)\!dx_0.
+\]
+For two time-dependent velocity fields $u_1, u_2 : \R \to \R^3 \to \R^3$, the \emph{difference energy} at time $t$ (\texttt{cellEnergy u1 u2 t}) is
+\[
+  E(t) := \frac{1}{2} I_{\mathrm{cell}}\!\left(x \mapsto \norm{u_1(t,x) - u_2(t,x)}^2\right).
+\]
+\end{definition}
+
+\begin{definition}[Classical $\Z^3$-Periodic Navier--Stokes Solution]
+Let $T > 0$, $\nu \in \R$, and $f : \R \to \R^3 \to \R^3$. A pair $(u, p)$ with $u : \R \to \R^3 \to \R^3$ and $p : \R \to \R^3 \to \R$ is a \emph{classical $\Z^3$-periodic solution on $[0, T)$} (\texttt{IsPeriodicSmoothSolutionOn nu f T u p}) if:
+\begin{enumerate}
+  \item $u$ and $p$ are jointly $C^\infty$ (\texttt{ContDiff R top}) on $\R \times \R^3$ (uncurried);
+  \item for every $t \in [0, T)$, $u(t,\cdot)$ and $p(t,\cdot)$ are $\Z^3$-periodic;
+  \item for every $t \in [0, T)$ and $x \in \R^3$, $\divop(u(t,\cdot))(x) = 0$;
+  \item for every $t \in [0, T)$ and $x \in \R^3$, the momentum equation holds:
+  \[
+    \partial_t u(t,x) + (u(t,\cdot) \cdot \grad) u(t,\cdot)(x) + \grad p(t,\cdot)(x) - \nu \lap u(t,\cdot)(x) = f(t,x).
+  \]
+\end{enumerate}
+The closed-interval analogue on $[0, T_0]$ ($T_0 \ge 0$) is denoted \texttt{IsPeriodicSmoothSolutionIcc nu f T0 u p}.
+\end{definition}
+
+In Lean~4 (\texttt{NSTorusUniqueness/Defs.lean}), the structure carries every hypothesis explicitly:
+\begin{lstlisting}[style=lean]
+structure IsPeriodicSmoothSolutionOn
+    (nu : R) (f : R -> Vec3 -> Vec3) (T : R)
+    (u : R -> Vec3 -> Vec3) (p : R -> Vec3 -> R) : Prop where
+  smooth_u : ContDiff R top (Function.uncurry u)
+  smooth_p : ContDiff R top (Function.uncurry p)
+  periodic_u : forall t, 0 <= t -> t < T -> IsZ3Periodic (u t)
+  periodic_p : forall t, 0 <= t -> t < T -> IsZ3Periodic (p t)
+  div_free : forall t, 0 <= t -> t < T -> forall x, div (u t) x = 0
+  momentum : forall t, 0 <= t -> t < T -> forall x,
+    deriv (fun s => u s x) t + convective (u t) (u t) x +
+      pressureGradient (p t) x - nu • laplacian (u t) x = f t x
+\end{lstlisting}
+
+\section{Periodic Integration by Parts and Energy Identities}
+\label{sec:identities}
+
+The engine of the energy estimate consists of five exact integral identities over the periodic unit cell, together with the identification of the iterated cell integral with the three-dimensional Lebesgue integral.
+
+\begin{lemma}[Equivalence with the 3D Lebesgue Set Integral, \texttt{cellIntegral\_eq\_setIntegral\_unitCube}]
+\label{lem:lebesgue}
+For every continuous function $g : \R^3 \to \R$,
+\[
+  I_{\mathrm{cell}}(g) = \cellint g(x)\,dx,
+\]
+where the right-hand side is the Bochner--Lebesgue integral with respect to three-dimensional Lebesgue measure on $Q = [0,1]^3$.
+\end{lemma}
+
+\begin{proof}
+Since $g$ is continuous on the compact cube $Q = [0,1]^3$, it is bounded and measurable, hence integrable on $Q$ with respect to the product Lebesgue measure on $\R^3 \cong \R \times \R \times \R$. Applying Fubini--Tonelli's theorem twice decomposes the three-dimensional set integral over $[0,1]^3$ into three nested one-dimensional Lebesgue integrals over $[0,1]$, each of which coincides with the interval integral $\int_0^1 (\cdot)\,dx_i$.
+\end{proof}
+
+\begin{lemma}[Vanishing Integral of a Periodic Spatial Derivative, \texttt{cellIntegral\_fderiv\_eq\_zero}]
+\label{lem:ftc}
+If $g : \R^3 \to \R$ is $C^1$ and $\Z^3$-periodic, then for each coordinate direction $i \in \{0,1,2\}$,
+\[
+  I_{\mathrm{cell}}(\partial_i g) = 0.
+\]
+\end{lemma}
+
+\begin{proof}
+By Fubini's theorem (permutation of integration order for continuous integrands on $[0,1]^3$), we may place the integration over $x_i \in [0,1]$ innermost. For fixed coordinates $x_j$ ($j \neq i$), the Fundamental Theorem of Calculus gives
+\[
+  \int_0^1 \partial_i g(x)\,dx_i = g(x|_{x_i = 1}) - g(x|_{x_i = 0}) = g(x|_{x_i = 0} + e_i) - g(x|_{x_i = 0}) = 0,
+\]
+where the last equality holds by $\Z^3$-periodicity of $g$. Integrating $0$ over the remaining two variables yields $I_{\mathrm{cell}}(\partial_i g) = 0$.
+\end{proof}
+
+\begin{lemma}[Periodic Integration by Parts]
+\label{lem:ibp}
+If $a, b : \R^3 \to \R$ are $C^1$ and $\Z^3$-periodic, then for each $i \in \{0,1,2\}$,
+\[
+  I_{\mathrm{cell}}(a \cdot \partial_i b) = -I_{\mathrm{cell}}((\partial_i a) \cdot b).
+\]
+\end{lemma}
+
+\begin{proof}
+The product $ab$ is $C^1$ and $\Z^3$-periodic, with $\partial_i(ab) = (\partial_i a) b + a (\partial_i b)$ by the product rule. Applying Lemma~\ref{lem:ftc} to $ab$ yields $I_{\mathrm{cell}}((\partial_i a) b + a (\partial_i b)) = 0$, and linearity of $I_{\mathrm{cell}}$ gives the claim.
+\end{proof}
+
+\begin{theorem}[Skew-Symmetry of the Convective Term, \texttt{cellIntegral\_inner\_convective\_eq\_zero}]
+\label{thm:convective}
+Let $u, w : \R^3 \to \R^3$ be $C^1$ and $\Z^3$-periodic, and suppose $\divop u = 0$ everywhere. Then
+\[
+  I_{\mathrm{cell}}\!\left(x \mapsto \ip{w(x)}{(u \cdot \grad) w(x)}\right) = 0.
+\]
+\end{theorem}
+
+\begin{proof}
+By the product rule for the Euclidean inner product, for each $i \in \{0,1,2\}$,
+\[
+  \partial_i\!\left(\frac{1}{2}\norm{w}^2\right) = \ip{w}{\partial_i w}.
+\]
+Hence
+\[
+  \ip{w}{(u \cdot \grad) w} = \sum_{i=0}^{2} u_i \ip{w}{\partial_i w} = \sum_{i=0}^{2} u_i\,\partial_i\!\left(\frac{1}{2}\norm{w}^2\right).
+\]
+Since $u_i$ and $\frac{1}{2}\norm{w}^2$ are $C^1$ and $\Z^3$-periodic, Lemma~\ref{lem:ibp} gives
+\[
+  I_{\mathrm{cell}}\!\left(\ip{w}{(u \cdot \grad) w}\right) = -\sum_{i=0}^{2} I_{\mathrm{cell}}\!\left((\partial_i u_i)\cdot \frac{1}{2}\norm{w}^2\right) = -I_{\mathrm{cell}}\!\left(\frac{1}{2}(\divop u)\norm{w}^2\right) = 0,
+\]
+because $\divop u = 0$ identically.
+\end{proof}
+
+\begin{theorem}[Orthogonality of Pressure Gradient, \texttt{cellIntegral\_inner\_pressureGradient\_eq\_zero}]
+\label{thm:pressure}
+Let $w : \R^3 \to \R^3$ and $q : \R^3 \to \R$ be $C^1$ and $\Z^3$-periodic, with $\divop w = 0$ everywhere. Then
+\[
+  I_{\mathrm{cell}}\!\left(x \mapsto \ip{w(x)}{\grad q(x)}\right) = 0.
+\]
+\end{theorem}
+
+\begin{proof}
+Expanding the inner product in the standard basis and applying Lemma~\ref{lem:ibp} to each coordinate gives
+\[
+  I_{\mathrm{cell}}(\ip{w}{\grad q}) = \sum_{i=0}^{2} I_{\mathrm{cell}}(w_i \partial_i q) = -\sum_{i=0}^{2} I_{\mathrm{cell}}((\partial_i w_i) q) = -I_{\mathrm{cell}}((\divop w)\,q) = 0.
+\]
+\end{proof}
+
+\begin{theorem}[Viscous Dissipation Identity and Non-Positivity, \texttt{cellIntegral\_inner\_laplacian} and \texttt{cellIntegral\_inner\_laplacian\_nonpos}]
+\label{thm:laplacian}
+Let $w : \R^3 \to \R^3$ be $C^2$ and $\Z^3$-periodic. Then
+\[
+  I_{\mathrm{cell}}\!\left(x \mapsto \ip{w(x)}{\lap w(x)}\right) = -\sum_{i=0}^{2} I_{\mathrm{cell}}\!\left(x \mapsto \norm{\partial_i w(x)}^2\right) \le 0.
+\]
+\end{theorem}
+
+\begin{proof}
+For each $i \in \{0,1,2\}$, the scalar function $x \mapsto \ip{w(x)}{\partial_i w(x)}$ is $C^1$ and $\Z^3$-periodic, and its $i$-th partial derivative is
+\[
+  \partial_i \ip{w}{\partial_i w} = \ip{\partial_i w}{\partial_i w} + \ip{w}{\partial_i \partial_i w} = \norm{\partial_i w}^2 + \ip{w}{\partial_i \partial_i w}.
+\]
+Applying Lemma~\ref{lem:ftc} to $\ip{w}{\partial_i w}$ gives $I_{\mathrm{cell}}(\ip{w}{\partial_i \partial_i w}) = -I_{\mathrm{cell}}(\norm{\partial_i w}^2)$. Summing over $i \in \{0,1,2\}$ yields the identity. Since $\norm{\partial_i w(x)}^2 \ge 0$ pointwise and $I_{\mathrm{cell}}$ is monotone on continuous functions, the right-hand side is $\le 0$.
+\end{proof}
+
+\section{The Differential Energy Inequality and Gr\"onwall Closure}
+\label{sec:energy}
+
+Let $(u_1, p_1)$ and $(u_2, p_2)$ be two classical $\Z^3$-periodic solutions on $[0, T_0]$ with the same viscosity $\nu \ge 0$ and forcing $f$, and set $w = u_1 - u_2$ and $q = p_1 - p_2$. Subtracting the two momentum equations yields the difference PDE:
+\begin{equation}
+  \label{eq:diff-pde}
+  \partial_t w + (u_1 \cdot \grad) w + (w \cdot \grad) u_2 + \grad q - \nu \lap w = 0, \qquad \divop w = 0.
+\end{equation}
+Here we used the bilinearity identity
+\[
+  (u_1 \cdot \grad) u_1 - (u_2 \cdot \grad) u_2 = (u_1 \cdot \grad)(u_1 - u_2) + ((u_1 - u_2) \cdot \grad) u_2 = (u_1 \cdot \grad) w + (w \cdot \grad) u_2.
+\]
+
+\begin{lemma}[Compact-Slab Derivative Bound, \texttt{exists\_bound\_fderiv}]
+\label{lem:bound}
+Let $u_2 : \R \to \R^3 \to \R^3$ be jointly $C^\infty$ and $\Z^3$-periodic in space on $[0, T_0]$. Then there exists $M \ge 0$ such that for all $t \in [0, T_0]$ and all $x \in \R^3$,
+\[
+  \norm{Du_2(t,x)}_{\mathrm{op}} \le M.
+\]
+\end{lemma}
+
+\begin{proof}
+The map $(t,x) \mapsto \norm{Du_2(t,x)}_{\mathrm{op}}$ is continuous on $\R \times \R^3$ because $u_2$ is $C^\infty$. On the compact slab $[0, T_0] \times [0,1]^3$, it attains a finite maximum $M \ge 0$. By $\Z^3$-periodicity of $u_2(t,\cdot)$, its spatial Fr\'echet derivative is also $\Z^3$-periodic, and every $x \in \R^3$ shifts by an integer vector $-\lfloor x \rfloor \in \Z^3$ into $[0,1]^3$; hence $\norm{Du_2(t,x)}_{\mathrm{op}} \le M$ holds for all $x \in \R^3$.
+\end{proof}
+
+\begin{theorem}[Differential Energy Inequality, \texttt{hasDerivWithinAt\_cellEnergy} and \texttt{cellEnergy\_deriv\_le}]
+\label{thm:energy-ineq}
+Under the hypotheses of \texttt{IsPeriodicSmoothSolutionIcc} with $\nu \ge 0$ and the bound $M \ge 0$ from Lemma~\ref{lem:bound}, the difference energy $E(t) = \frac{1}{2} I_{\mathrm{cell}}(\norm{w(t,\cdot)}^2)$ is differentiable on $[0, T_0]$ and satisfies
+\[
+  E'(t) \le 2M E(t) \qquad \text{for all } t \in [0, T_0].
+\]
+\end{theorem}
+
+\begin{proof}
+Because $w$ is jointly $C^\infty$, the map $(t,x) \mapsto \frac{1}{2}\norm{w(t,x)}^2$ and its time derivative $\ip{w(t,x)}{\partial_t w(t,x)}$ are continuous on compact sets. Differentiating under the iterated integral over $[0,1]^3$ (justified in \texttt{NSTorusUniqueness/Energy.lean} via dominated differentiation on compact intervals) yields
+\[
+  E'(t) = I_{\mathrm{cell}}\!\left(x \mapsto \ip{w(t,x)}{\partial_t w(t,x)}\right).
+\]
+Substituting $\partial_t w$ from~\eqref{eq:diff-pde} and applying linearity of $I_{\mathrm{cell}}$ gives
+\[
+  E'(t) = -I_{\mathrm{cell}}(\ip{w}{(u_1\cdot\grad)w}) - I_{\mathrm{cell}}(\ip{w}{(w\cdot\grad)u_2}) - I_{\mathrm{cell}}(\ip{w}{\grad q}) + \nu I_{\mathrm{cell}}(\ip{w}{\lap w}).
+\]
+The first and third terms vanish identically by Theorems~\ref{thm:convective} and~\ref{thm:pressure}, since $\divop u_1 = 0$ and $\divop w = 0$. The fourth term is $\le 0$ by Theorem~\ref{thm:laplacian} and $\nu \ge 0$. For the remaining stretching term, Cauchy--Schwarz and Lemma~\ref{lem:bound} give pointwise
+\[
+  -\ip{w(t,x)}{(Du_2(t,x))(w(t,x))} \le \norm{w(t,x)} \cdot \norm{Du_2(t,x)}_{\mathrm{op}} \norm{w(t,x)} \le M \norm{w(t,x)}^2.
+\]
+Integrating over $[0,1]^3$ yields
+\[
+  E'(t) \le M I_{\mathrm{cell}}(\norm{w(t,\cdot)}^2) = 2M E(t).
+\]
+\end{proof}
+
+\begin{lemma}[Differential Gr\"onwall Lemma, \texttt{le\_zero\_of\_deriv\_le\_mul}]
+\label{lem:gronwall}
+Let $T_0 \ge 0$, $C \in \R$, and $E : \R \to \R$ be continuous on $[0, T_0]$ with $E(0) \le 0$. Suppose that for every $t \in [0, T_0]$, $E$ has a derivative within $[0, T_0]$ satisfying $E'(t) \le C E(t)$. Then $E(t) \le 0$ for all $t \in [0, T_0]$.
+\end{lemma}
+
+\begin{proof}
+Define $\phi(t) := e^{-Ct} E(t)$. By the product rule, for all $t \in [0, T_0]$,
+\[
+  \phi'(t) = e^{-Ct}\big(E'(t) - C E(t)\big) \le 0,
+\]
+since $e^{-Ct} > 0$ and $E'(t) \le C E(t)$. By the Mean Value Theorem on $[0, T_0]$, $\phi$ is antitone on $[0, T_0]$. Therefore $\phi(t) \le \phi(0) = E(0) \le 0$ for every $t \in [0, T_0]$. Multiplying by $e^{Ct} > 0$ yields $E(t) \le 0$.
+\end{proof}
+
+\section{Main Uniqueness Theorems and Bridge to \texttt{frohmanian-tether-sdiff}}
+\label{sec:main}
+
+\begin{theorem}[Uniqueness of Velocity on $[0, T)$, \texttt{IsPeriodicSmoothSolutionOn.eq\_of\_same\_data}]
+\label{thm:main-u}
+Let $T > 0$, $\nu \ge 0$, and $f : \R \to \R^3 \to \R^3$. Suppose $(u_1, p_1)$ and $(u_2, p_2)$ both satisfy \texttt{IsPeriodicSmoothSolutionOn nu f T} and agree at $t = 0$: $u_1(0,x) = u_2(0,x)$ for all $x \in \R^3$. Then
+\[
+  u_1(t,x) = u_2(t,x) \qquad \text{for all } t \in [0, T) \text{ and all } x \in \R^3.
+\]
+\end{theorem}
+
+\begin{proof}
+Fix any $t_0 \in [0, T)$. Restricting both solutions to the compact interval $[0, t_0]$ produces two instances of \texttt{IsPeriodicSmoothSolutionIcc nu f t0} (via \texttt{IsPeriodicSmoothSolutionOn.toIcc}). Since $w(0,\cdot) = 0$, we have $E(0) = 0$. By Theorem~\ref{thm:energy-ineq} and Lemma~\ref{lem:gronwall} with $C = 2M$, we obtain $E(t_0) \le 0$. On the other hand, $\norm{w(t_0,x)}^2 \ge 0$ everywhere, so $E(t_0) \ge 0$, forcing $E(t_0) = 0$. Because $x \mapsto \norm{w(t_0,x)}^2$ is continuous and non-negative on $[0,1]^3$, its vanishing integral implies $\norm{w(t_0,x)}^2 = 0$ for all $x \in [0,1]^3$, hence $w(t_0,x) = 0$ on $[0,1]^3$. By $\Z^3$-periodicity, $w(t_0,x) = 0$ for all $x \in \R^3$, i.e., $u_1(t_0,x) = u_2(t_0,x)$.
+\end{proof}
+
+\begin{theorem}[Uniqueness of Pressure Gradient and Pressure up to a Spatial Constant]
+\label{thm:main-p}
+Under the hypotheses of Theorem~\ref{thm:main-u}:
+\begin{enumerate}
+  \item (\texttt{pressureGradient\_eq\_of\_same\_data}) $\grad p_1(t,x) = \grad p_2(t,x)$ for all $t \in [0, T)$ and $x \in \R^3$.
+  \item (\texttt{pressure\_sub\_const\_of\_same\_data}) For every $t \in [0, T)$, there exists $c \in \R$ (namely $c = p_1(t,0) - p_2(t,0)$) such that $p_1(t,x) - p_2(t,x) = c$ for all $x \in \R^3$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+From Theorem~\ref{thm:main-u}, $u_1 = u_2$ on $[0, T) \times \R^3$. On the open interval $(0, T)$ (and by continuity at $t = 0$), $\partial_t u_1 = \partial_t u_2$, $(u_1\cdot\grad)u_1 = (u_2\cdot\grad)u_2$, and $\lap u_1 = \lap u_2$. Subtracting the two momentum equations immediately gives $\grad(p_1 - p_2)(t,x) = 0$ for all $x \in \R^3$. Because $\R^3$ is convex and $q(t,\cdot) = p_1(t,\cdot) - p_2(t,\cdot)$ is differentiable with identically zero Fr\'echet derivative, Mathlib's \texttt{is\_const\_of\_fderiv\_eq\_zero} implies $q(t,x) = q(t,0)$ for all $x \in \R^3$.
+\end{proof}
+
+In Lean~4 (\texttt{NSTorusUniqueness/Main.lean}), the main theorem signatures read verbatim:
+\begin{lstlisting}[style=lean]
+theorem IsPeriodicSmoothSolutionOn.eq_of_same_data
+    {nu : R} {f : R -> Vec3 -> Vec3} {T : R}
+    {u1 u2 : R -> Vec3 -> Vec3} {p1 p2 : R -> Vec3 -> R}
+    (hnu : 0 <= nu)
+    (h1 : IsPeriodicSmoothSolutionOn nu f T u1 p1)
+    (h2 : IsPeriodicSmoothSolutionOn nu f T u2 p2)
+    (h0 : forall x, u1 0 x = u2 0 x)
+    {t : R} (ht0 : 0 <= t) (htT : t < T) (x : Vec3) :
+    u1 t x = u2 t x
+
+theorem IsPeriodicSmoothSolutionOn.pressure_sub_const_of_same_data
+    {nu : R} {f : R -> Vec3 -> Vec3} {T : R}
+    {u1 u2 : R -> Vec3 -> Vec3} {p1 p2 : R -> Vec3 -> R}
+    (hnu : 0 <= nu)
+    (h1 : IsPeriodicSmoothSolutionOn nu f T u1 p1)
+    (h2 : IsPeriodicSmoothSolutionOn nu f T u2 p2)
+    (h0 : forall x, u1 0 x = u2 0 x)
+    {t : R} (ht0 : 0 <= t) (htT : t < T) :
+    exists c : R, forall x, p1 t x - p2 t x = c
+\end{lstlisting}
+
+\paragraph{Bridge to \texttt{frohmanian-tether-sdiff}.}
+The file \texttt{bridge/SdiffBridge.lean} proves eight definitional equivalence lemmas (\texttt{convective\_eq\_sdiff}, \texttt{laplacian\_eq\_sdiff}, \texttt{div\_eq\_sdiff}, \texttt{pressureGradient\_eq\_sdiff}, \texttt{latticeVec\_eq\_sdiff}, \texttt{unitCube\_eq\_sdiff}, \texttt{isZ3Periodic\_eq\_sdiff}, \texttt{isPeriodicSmoothSolutionOn\_eq\_sdiff}) and concludes \texttt{sdiff\_periodic\_smooth\_solution\_unique}, showing that the formalization discharges the smooth uniqueness premise in the companion \texttt{frohmanian-tether-sdiff} repository without any translation gap.
+
+\section{Worked Examples}
+\label{sec:examples}
+
+\begin{example}[Constant Uniform Flow and Pressure Gauge Freedom]
+Let $U_0 \in \R^3$ be a constant vector and $f \equiv 0$. For any smooth function $c : \R \to \R$, the pair $u(t,x) = U_0$, $p(t,x) = c(t)$ satisfies $\partial_t u = 0$, $(u\cdot\grad)u = 0$, $\grad p = 0$, $\lap u = 0$, and $\divop u = 0$, hence is a classical $\Z^3$-periodic solution on $[0, T)$ for every $\nu \ge 0$. Here $Du \equiv 0$, so Lemma~\ref{lem:bound} holds with $M = 0$ and the energy inequality becomes $E'(t) \le 0$. Theorem~\ref{thm:main-u} guarantees that no other smooth $\Z^3$-periodic solution can bifurcate from $u(0,\cdot) = U_0$, while Theorem~\ref{thm:main-p} shows that the freedom $p_1(t,x) - p_2(t,x) = c_1(t) - c_2(t)$ is sharp: pressure is unique only up to a spatially constant gauge function of time.
+\end{example}
+
+\begin{example}[Decaying Periodic Shear Flow]
+Consider the one-mode periodic shear flow on $\T^3$ with zero forcing ($f \equiv 0$):
+\[
+  u(t,x) = \big(e^{-4\pi^2 \nu t} \sin(2\pi x_2),\, 0,\, 0\big), \qquad p(t,x) = 0.
+\]
+Clearly $u$ is $C^\infty$, $\Z^3$-periodic, divergence-free ($\partial_0 u_0 = 0$), and satisfies $(u\cdot\grad)u = 0$ and $\partial_t u = -4\pi^2\nu u = \nu\lap u$. On any slab $[0, T_0] \times [0,1]^3$, the spatial derivative satisfies $\norm{Du(t,x)}_{\mathrm{op}} \le 2\pi e^{-4\pi^2\nu t} \le 2\pi$, so Lemma~\ref{lem:bound} applies with $M = 2\pi$. Any competing smooth $\Z^3$-periodic solution $(u_1, p_1)$ with $u_1(0,\cdot) = u(0,\cdot)$ satisfies $E'(t) \le 4\pi E(t)$ with $E(0) = 0$, forcing $E(t) \equiv 0$ and $u_1 \equiv u$ on $[0, T)$. Notice that this holds even in the inviscid Euler limit $\nu = 0$, where $u(t,x) = (\sin(2\pi x_2), 0, 0)$ is stationary and the formalization's hypothesis \texttt{hnu : 0 <= nu} applies verbatim.
+\end{example}
+
+\section{Formalization Architecture and Declaration Mapping}
+\label{sec:mapping}
+
+The repository is organized into 9 core Lean modules under \texttt{NSTorusUniqueness/}, a top-level barrel file \texttt{NSTorusUniqueness.lean}, an axiom audit file \texttt{AxiomAudit.lean}, and the companion bridge \texttt{bridge/SdiffBridge.lean}. Table~\ref{tab:mapping} maps every theorem and lemma in this paper to its exact Lean~4 declaration at commit \texttt{2b8a065347b7}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Paper Result & Lean Module & Exact Declaration \\
+\midrule
+Lemma~\ref{lem:lebesgue} & \texttt{CellLebesgue.lean} & \texttt{NSTorus.cellIntegral\_eq\_setIntegral\_unitCube} \\
+Lemma~\ref{lem:ftc} & \texttt{CellIntegral.lean} & \texttt{NSTorus.cellIntegral\_fderiv\_eq\_zero} \\
+Theorem~\ref{thm:convective} & \texttt{FieldIdentities.lean} & \texttt{NSTorus.cellIntegral\_inner\_convective\_eq\_zero} \\
+Theorem~\ref{thm:pressure} & \texttt{FieldIdentities.lean} & \texttt{NSTorus.cellIntegral\_inner\_pressureGradient\_eq\_zero} \\
+Theorem~\ref{thm:laplacian} & \texttt{FieldIdentities.lean} & \texttt{NSTorus.cellIntegral\_inner\_laplacian} \\
+Theorem~\ref{thm:laplacian} ($\le 0$) & \texttt{FieldIdentities.lean} & \texttt{NSTorus.cellIntegral\_inner\_laplacian\_nonpos} \\
+Lemma~\ref{lem:bound} & \texttt{Energy.lean} & \texttt{NSTorus.exists\_bound\_fderiv} \\
+Theorem~\ref{thm:energy-ineq} ($E'$) & \texttt{Energy.lean} & \texttt{NSTorus.hasDerivWithinAt\_cellEnergy} \\
+Theorem~\ref{thm:energy-ineq} ($\le 2ME$) & \texttt{Energy.lean} & \texttt{NSTorus.cellEnergy\_deriv\_le} \\
+Lemma~\ref{lem:gronwall} & \texttt{Uniqueness.lean} & \texttt{NSTorus.le\_zero\_of\_deriv\_le\_mul} \\
+Theorem~\ref{thm:main-u} ($[0,T_0]$) & \texttt{Uniqueness.lean} & \texttt{NSTorus.IsPeriodicSmoothSolutionIcc.eq\_of\_eq\_zero} \\
+Theorem~\ref{thm:main-u} ($[0,T)$) & \texttt{Main.lean} & \texttt{NSTorus.IsPeriodicSmoothSolutionOn.eq\_of\_same\_data} \\
+Theorem~\ref{thm:main-p} (1) & \texttt{Main.lean} & \texttt{NSTorus.IsPeriodicSmoothSolutionOn.pressureGradient\_eq\_of\_same\_data} \\
+Theorem~\ref{thm:main-p} (2) & \texttt{Main.lean} & \texttt{NSTorus.IsPeriodicSmoothSolutionOn.pressure\_sub\_const\_of\_same\_data} \\
+SDiff Bridge & \texttt{bridge/SdiffBridge.lean} & \texttt{sdiff\_periodic\_smooth\_solution\_unique} \\
+\bottomrule
+\end{tabular}
+\caption{Exact correspondence between mathematical results in this paper and kernel-checked Lean~4 declarations in \texttt{BenFrohman/periodic-navier-stokes-smooth-uniqueness} at commit \texttt{2b8a065347b7}.}
+\label{tab:mapping}
+\end{table}
+
+\section{Reproducibility and Kernel Certificate}
+\label{sec:repro}
+
+All proofs compile cleanly on GitHub-hosted Ubuntu runners under:
+\begin{itemize}
+  \item \textbf{Repository:} \url{https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness}
+  \item \textbf{Commit SHA:} \texttt{2b8a065347b74204d75ce0e00bed568df865acd9}
+  \item \textbf{Lean Toolchain:} \texttt{leanprover/lean4:v4.30.0-rc1}
+  \item \textbf{Mathlib Revision:} \texttt{0c154d67103f74be3a0f2c509f72ccbf5be9f2a7}
+  \item \textbf{Official CI Runs:} Kernel Certificate run \href{https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/runs/48473317934}{\texttt{48473317934}} and Lean Verify run \href{https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness/actions/runs/48473317959}{\texttt{48473317959}} (both \texttt{success}).
+\end{itemize}
+To reproduce the build and axiom audit from a clean clone:
+\begin{verbatim}
+git clone https://github.com/BenFrohman/periodic-navier-stokes-smooth-uniqueness.git
+cd periodic-navier-stokes-smooth-uniqueness
+lake exe cache get
+lake build
+lake env lean AxiomAudit.lean
+\end{verbatim}
+The official CI certificate reports: \texttt{Build completed successfully (8274 jobs)}, \texttt{RESULT: 0 hits} from the \texttt{sorry}/\texttt{admit}/\texttt{native\_decide}/\texttt{axiom} scan across all 13 tracked \texttt{.lean} files, \texttt{AUDIT PASS: 168 NSTorus declarations; only propext, Classical.choice, Quot.sound} (125 theorems in 9 modules), and \texttt{RESULT: 10 of 10 modules replayed through the kernel, 0 failures}. Full verbatim Lean source files and CI logs are archived in the companion certificate PDF (\texttt{periodic-navier-stokes-smooth-uniqueness-lean-certificate.pdf}).
+
+\section{Prior Work and Precedence}
+\label{sec:prior}
+
+This formalization belongs to the author's broader program of machine-checked mathematical physics and fluid dynamics on Zenodo, establishing clear precedence across the Navier--Stokes and geometric-analysis series:
+\begin{itemize}
+  \item \emph{The Frohmanian Symplectic Tether: Canonical Uniqueness on Coadjoint Orbits of $\mathrm{SDiff}(\T^3)$} (Zenodo \href{https://doi.org/10.5281/zenodo.25374373}{doi:10.5281/zenodo.25374373}{10.5281/zenodo.25374373}, 2026)~\cite{frohman2026tether_orbit} and \emph{The Frohmanian Tether on the Coadjoint Orbit: A Lean-Synchronized Statement} (Zenodo \href{https://doi.org/10.5281/zenodo.25374372}{doi:10.5281/zenodo.25374372}{10.5281/zenodo.25374372}, 2026)~\cite{frohman2026tether_coadjoint}.
+  \item \emph{The Frohmanian Symplectic Tether as the Geometric Origin of Robust Scaling} (Zenodo \href{https://doi.org/10.5281/zenodo.24184923}{doi:10.5281/zenodo.24184923}{10.5281/zenodo.24184923}, 2026)~\cite{frohman2026tether_scaling}, \emph{Direction of Vorticity in 3D Navier--Stokes} (Zenodo \href{https://doi.org/10.5281/zenodo.22240168}{doi:10.5281/zenodo.22240168}{10.5281/zenodo.22240168}, 2026)~\cite{frohman2026vorticity}, and \emph{Identified Strain Kernel $A(\theta,\omega)$ and a Conditional Regularity Criterion for 3D Navier--Stokes} (Zenodo \href{https://doi.org/10.5281/zenodo.25374376}{doi:10.5281/zenodo.25374376}{10.5281/zenodo.25374376}, 2026)~\cite{frohman2026strain}.
+  \item The kernel-certified Lean~4 paper methodology exemplified by \emph{The Double Kerr--Schild Ansatz over an Arbitrary Field} (Zenodo \href{https://doi.org/10.5281/zenodo.25865461}{doi:10.5281/zenodo.25865461}{10.5281/zenodo.25865461}, 2026)~\cite{frohman2026dks}.
+\end{itemize}
+
+\section{Limitations and Scope}
+\label{sec:limits}
+
+The scope of the proved theorems is strictly delineated:
+\begin{enumerate}
+  \item \textbf{Uniqueness only, not existence or regularity.} Theorems~\ref{thm:main-u} and~\ref{thm:main-p} assume that two smooth ($C^\infty$) solutions already exist on $[0, T)$. They do not prove local or global existence, do not prove smoothness from smooth initial data, and do not resolve the Clay Millennium Navier--Stokes existence and smoothness problem.
+  \item \textbf{Regularity class.} The formalization requires joint $C^\infty$ smoothness on $\R \times \R^3$ rather than weak Leray--Hopf or $C^1_t C^2_x$ regularity, though the proof itself uses only $C^2$ spatial and $C^1$ temporal regularity.
+  \item \textbf{Periodic domain.} Only $\Z^3$-periodic solutions on $\R^3$ (equivalently $\T^3 = \R^3/\Z^3$) are treated; bounded domains with no-slip boundary conditions and whole-space $\R^3$ with decay at infinity are outside the scope of this repository.
+\end{enumerate}
+
+\section*{Acknowledgments}
+Grok AI helped with scaffolding, LaTeX formatting, and verification scripting; it is not a co-author. All mathematical claims, scope boundaries, and repository specifications are the sole responsibility of the author.
+
+\section*{License and Copyright}
+\copyright~2027 Benjamin Stanley Frohman. This paper is licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0). The Lean~4 formalization in \texttt{BenFrohman/periodic-navier-stokes-smooth-uniqueness} is licensed under the Apache License, Version 2.0 (see \texttt{LICENSE} and \texttt{NOTICE}).
+
+\begin{thebibliography}{12}
+
+\bibitem{leray1934}
+J.~Leray, \textquotedblleft Sur le mouvement d'un liquide visqueux emplissant l'espace,\textquotedblright\ \emph{Acta Mathematica} \textbf{63} (1934), 193--248.
+
+\bibitem{serrin1963}
+J.~Serrin, \textquotedblleft The initial value problem for the Navier--Stokes equations,\textquotedblright\ in \emph{Nonlinear Problems}, ed. R.~E.~Langer, Univ. Wisconsin Press, 1963, pp.~69--98.
+
+\bibitem{ladyzhenskaya1969}
+O.~A.~Ladyzhenskaya, \emph{The Mathematical Theory of Viscous Incompressible Flow}, 2nd ed., Gordon and Breach, New York, 1969.
+
+\bibitem{temam1977}
+R.~Temam, \emph{Navier--Stokes Equations: Theory and Numerical Analysis}, North-Holland, Amsterdam, 1977.
+
+\bibitem{foias2001}
+C.~Foias, O.~Manley, R.~Rosa, and R.~Temam, \emph{Navier--Stokes Equations and Turbulence}, Encyclopedia of Mathematics and its Applications, Vol.~83, Cambridge University Press, 2001.
+
+\bibitem{robinson2016}
+J.~C.~Robinson, J.~L.~Rodrigo, and W.~Sadowski, \emph{The Three-Dimensional Navier--Stokes Equations: Classical Theory}, Cambridge University Press, 2016.
+
+\bibitem{frohman2026tether_orbit}
+B.~S.~Frohman, \textquotedblleft The Frohmanian Symplectic Tether: Canonical Uniqueness on Coadjoint Orbits of $\mathrm{SDiff}(\T^3)$,\textquotedblright\ Zenodo, 2026, \href{https://doi.org/10.5281/zenodo.25374373}{doi:10.5281/zenodo.25374373}.
+
+\bibitem{frohman2026tether_coadjoint}
+B.~S.~Frohman, \textquotedblleft The Frohmanian Tether on the Coadjoint Orbit: A Lean-Synchronized Statement,\textquotedblright\ Zenodo, 2026, \href{https://doi.org/10.5281/zenodo.25374372}{doi:10.5281/zenodo.25374372}.
+
+\bibitem{frohman2026tether_scaling}
+B.~S.~Frohman, \textquotedblleft The Frohmanian Symplectic Tether as the Geometric Origin of Robust Scaling,\textquotedblright\ Zenodo, 2026, \href{https://doi.org/10.5281/zenodo.24184923}{doi:10.5281/zenodo.24184923}.
+
+\bibitem{frohman2026vorticity}
+B.~S.~Frohman, \textquotedblleft Direction of Vorticity in 3D Navier--Stokes: Closed Identities, a Geometric Reduction, and Conditional Regularity,\textquotedblright\ Zenodo, 2026, \href{https://doi.org/10.5281/zenodo.22240168}{doi:10.5281/zenodo.22240168}.
+
+\bibitem{frohman2026strain}
+B.~S.~Frohman, \textquotedblleft Identified Strain Kernel $A(\theta,\omega)$ and a Conditional Regularity Criterion for 3D Navier--Stokes,\textquotedblright\ Zenodo, 2026, \href{https://doi.org/10.5281/zenodo.25374376}{doi:10.5281/zenodo.25374376}.
+
+\bibitem{frohman2026dks}
+B.~S.~Frohman, \textquotedblleft The Double Kerr--Schild Ansatz over an Arbitrary Field: A Kernel-Certified Lean~4 Formalization of Double-Null Preservation, the Exactly Linear Inverse, and $\det g = \det \eta$,\textquotedblright\ Zenodo, 2026, \href{https://doi.org/10.5281/zenodo.25865461}{doi:10.5281/zenodo.25865461}.
+
+\end{thebibliography}
+
+\end{document}
